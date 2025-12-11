@@ -1,0 +1,2060 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control de Gastos Personales</title>
+   <!-- Favicon de bolsa de dinero clásica -->
+<link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/3135/3135679.png" sizes="32x32">
+<link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3135/3135679.png">
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-color: #3498db;
+            --secondary-color: #2ecc71;
+            --danger-color: #e74c3c;
+            --warning-color: #f39c12;
+            --dark-color: #2c3e50;
+            --light-color: #ecf0f1;
+            --gray-color: #95a5a6;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: #f5f7fa;
+            color: var(--dark-color);
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            background-color: var(--dark-color);
+            color: white;
+            padding: 15px 0;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logo {
+            font-size: 1.8rem;
+            font-weight: bold;
+        }
+        
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .user-info span {
+            font-weight: 500;
+        }
+        
+        .btn {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        
+        .btn-secondary {
+            background-color: var(--secondary-color);
+            color: white;
+        }
+        
+        .btn-danger {
+            background-color: var(--danger-color);
+            color: white;
+        }
+        
+        .btn-warning {
+            background-color: var(--warning-color);
+            color: white;
+        }
+        
+        .btn:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+        }
+        
+        .card {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .card-title {
+            font-size: 1.3rem;
+            margin-bottom: 15px;
+            color: var(--dark-color);
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 1rem;
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .summary {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        
+        .summary-item {
+            text-align: center;
+            padding: 15px;
+            border-radius: 8px;
+            background-color: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            flex: 1;
+            margin: 0 10px;
+        }
+        
+        .summary-item h3 {
+            font-size: 1.8rem;
+            margin-bottom: 5px;
+        }
+        
+        .income {
+            color: var(--secondary-color);
+        }
+        
+        .expense {
+            color: var(--danger-color);
+        }
+        
+        .balance {
+            color: var(--primary-color);
+        }
+        
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid #ddd;
+            margin-bottom: 20px;
+        }
+        
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+        }
+        
+        .tab.active {
+            border-bottom: 3px solid var(--primary-color);
+            font-weight: 600;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+        }
+        
+        .loans-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        
+        .loan-card {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            padding: 15px;
+            width: calc(33.333% - 15px);
+            min-width: 250px;
+        }
+        
+        .loan-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .loan-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .fixed-expenses-list {
+            margin-top: 15px;
+        }
+        
+        .fixed-expense-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .progress-bar {
+            height: 8px;
+            background-color: #eee;
+            border-radius: 4px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        
+        .progress {
+            height: 100%;
+            background-color: var(--secondary-color);
+        }
+        
+        .chart-container {
+            height: 300px;
+            margin-top: 20px;
+        }
+        
+        .auth-container {
+            max-width: 400px;
+            margin: 100px auto;
+            padding: 30px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .auth-title {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .error-message {
+            color: var(--danger-color);
+            margin-top: 10px;
+            text-align: center;
+        }
+        
+        .success-message {
+            color: var(--secondary-color);
+            margin-top: 10px;
+            text-align: center;
+        }
+        
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            
+            .summary {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .loan-card {
+                width: 100%;
+            }
+        }
+
+        .loan-given-card {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            padding: 15px;
+            width: calc(33.333% - 15px);
+            min-width: 250px;
+            border-left: 4px solid #9b59b6;
+        }
+
+        .loan-given-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .loan-given-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Pantalla de autenticación -->
+    <div id="auth-screen" class="auth-container">
+        <h2 class="auth-title">Control de Gastos</h2>
+        <div class="form-group">
+            <label for="email">Correo electrónico</label>
+            <input type="email" id="email" placeholder="Tu correo electrónico">
+        </div>
+        <div class="form-group">
+            <label for="password">Contraseña</label>
+            <input type="password" id="password" placeholder="Tu contraseña">
+        </div>
+        <button id="login-btn" class="btn btn-primary" style="width: 100%; margin-bottom: 10px;">Iniciar Sesión</button>
+        <button id="register-btn" class="btn btn-secondary" style="width: 100%;">Registrarse</button>
+        <div id="auth-message" class="error-message"></div>
+    </div>
+
+    <!-- Pantalla principal de la aplicación -->
+    <div id="app-screen" style="display: none;">
+        <header>
+            <div class="container">
+                <div class="header-content">
+                    <div class="logo">Control de Gastos</div>
+                    <div class="user-info">
+                        <span id="user-email"></span>
+                        <button id="logout-btn" class="btn btn-danger">Cerrar Sesión</button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="container">
+            <!-- Resumen financiero -->
+            <div class="summary">
+                <div class="summary-item">
+                    <h3 class="income" id="total-income">$0.00</h3>
+                    <p>Ingresos Totales</p>
+                </div>
+                <div class="summary-item">
+                    <h3 class="expense" id="total-expense">$0.00</h3>
+                    <p>Gastos Totales</p>
+                </div>
+                <div class="summary-item">
+                    <h3 class="balance" id="current-balance">$0.00</h3>
+                    <p>Saldo Actual</p>
+                </div>
+            </div>
+
+            <!-- Pestañas de navegación -->
+            <div class="tabs">
+                <div class="tab active" data-tab="transactions">Transacciones</div>
+                <div class="tab" data-tab="loans">Préstamos</div>
+                <div class="tab" data-tab="loans-given">Préstamos Otorgados</div>
+                <div class="tab" data-tab="fixed-expenses">Gastos Fijos</div>
+                <div class="tab" data-tab="charts">Gráficas</div>
+                <div class="tab" data-tab="movements">Movimientos</div>
+            </div>
+
+            <!-- Contenido de las pestañas -->
+            <div class="tab-content active" id="transactions-tab">
+                <div class="dashboard">
+                    <!-- Registro de ingresos -->
+                    <div class="card">
+                        <h3 class="card-title">Registrar Ingreso</h3>
+                        <div class="form-group">
+                            <label for="income-source">Origen del ingreso</label>
+                            <input type="text" id="income-source" placeholder="Ej: Salario, Venta, etc.">
+                        </div>
+                        <div class="form-group">
+                            <label for="income-amount">Cantidad</label>
+                            <input type="number" id="income-amount" placeholder="0.00" step="0.01">
+                        </div>
+                        <button id="add-income-btn" class="btn btn-secondary">Agregar Ingreso</button>
+                    </div>
+
+                    <!-- Registro de gastos -->
+                    <div class="card">
+                        <h3 class="card-title">Registrar Gasto</h3>
+                        <div class="form-group">
+                            <label for="expense-description">Descripción</label>
+                            <input type="text" id="expense-description" placeholder="Ej: Papas fritas, Transporte, etc.">
+                        </div>
+                        <div class="form-group">
+                            <label for="expense-amount">Cantidad</label>
+                            <input type="number" id="expense-amount" placeholder="0.00" step="0.01">
+                        </div>
+                        <button id="add-expense-btn" class="btn btn-danger">Agregar Gasto</button>
+                    </div>
+                </div>
+
+                <!-- Lista de transacciones recientes -->
+                <div class="card">
+                    <h3 class="card-title">Transacciones Recientes</h3>
+                    <table id="transactions-table">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Descripción</th>
+                                <th>Tipo</th>
+                                <th>Monto</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactions-list">
+                            <!-- Las transacciones se cargarán aquí dinámicamente -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Pestaña de préstamos -->
+            <div class="tab-content" id="loans-tab">
+                <div class="card">
+                    <h3 class="card-title">Registrar Préstamo</h3>
+                    <div class="form-group">
+                        <label for="loan-person">Persona que presta</label>
+                        <input type="text" id="loan-person" placeholder="Nombre de la persona">
+                    </div>
+                    <div class="form-group">
+                        <label for="loan-amount">Monto del préstamo</label>
+                        <input type="number" id="loan-amount" placeholder="0.00" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label for="loan-due-date">Fecha límite de pago</label>
+                        <input type="date" id="loan-due-date">
+                    </div>
+                    <button id="add-loan-btn" class="btn btn-warning">Registrar Préstamo</button>
+                </div>
+
+                <div class="card">
+                    <h3 class="card-title">Préstamos Activos</h3>
+                    <div class="loans-container" id="loans-list">
+                        <!-- Los préstamos se cargarán aquí dinámicamente -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pestaña de Préstamos Otorgados -->
+            <div class="tab-content" id="loans-given-tab">
+                <div class="card">
+                    <h3 class="card-title">Registrar Préstamo Otorgado</h3>
+                    <div class="form-group">
+                        <label for="loan-given-person">Persona a la que prestas</label>
+                        <input type="text" id="loan-given-person" placeholder="Nombre de la persona">
+                    </div>
+                    <div class="form-group">
+                        <label for="loan-given-amount">Monto del préstamo</label>
+                        <input type="number" id="loan-given-amount" placeholder="0.00" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label for="loan-given-due-date">Fecha de pago esperada</label>
+                        <input type="date" id="loan-given-due-date">
+                    </div>
+                    <button id="add-loan-given-btn" class="btn btn-warning">Registrar Préstamo Otorgado</button>
+                </div>
+
+                <div class="card">
+                    <h3 class="card-title">Préstamos Otorgados Activos</h3>
+                    <div class="loans-container" id="loans-given-list">
+                        <!-- Los préstamos otorgados se cargarán aquí dinámicamente -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pestaña de gastos fijos -->
+            <div class="tab-content" id="fixed-expenses-tab">
+                <div class="card">
+                    <h3 class="card-title">Registrar Gasto Fijo</h3>
+                    <div class="form-group">
+                        <label for="fixed-expense-name">Descripción</label>
+                        <input type="text" id="fixed-expense-name" placeholder="Ej: Internet, Alquiler, etc.">
+                    </div>
+                    <div class="form-group">
+                        <label for="fixed-expense-amount">Monto total</label>
+                        <input type="number" id="fixed-expense-amount" placeholder="0.00" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label for="fixed-expense-due-date">Fecha de pago</label>
+                        <input type="date" id="fixed-expense-due-date">
+                    </div>
+                    <button id="add-fixed-expense-btn" class="btn btn-warning">Agregar Gasto Fijo</button>
+                </div>
+
+                <div class="card">
+                    <h3 class="card-title">Gastos Fijos Mensuales</h3>
+                    <div class="fixed-expenses-list" id="fixed-expenses-list">
+                        <!-- Los gastos fijos se cargarán aquí dinámicamente -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pestaña de gráficas -->
+            <div class="tab-content" id="charts-tab">
+                <div class="card">
+                    <h3 class="card-title">Ingresos vs Gastos</h3>
+                    <div class="chart-container">
+                        <canvas id="income-expense-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pestaña de movimientos -->
+            <div class="tab-content" id="movements-tab">
+                <div class="card">
+                    <h3 class="card-title">Registro de Movimientos</h3>
+                    <table id="movements-table">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Tipo</th>
+                                <th>Descripción</th>
+                                <th>Monto</th>
+                                <th>Saldo</th>
+                            </tr>
+                        </thead>
+                        <tbody id="movements-list">
+                            <!-- Los movimientos se cargarán aquí dinámicamente -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // Configuración de Firebase - CONGASTOS (TUS DATOS)
+    const firebaseConfig = {
+        apiKey: "AIzaSyCbJ5odxQnhr5B3MLwCIPMxFaA-IL73vKg",
+        authDomain: "congastos.firebaseapp.com",
+        projectId: "congastos",
+        storageBucket: "congastos.firebasestorage.app",
+        messagingSenderId: "512235079346",
+        appId: "1:512235079346:web:9b6e2d8c758a3aad672bab"
+    };
+
+    // Inicializar Firebase
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    // Variables globales
+    let currentUser = null;
+    let incomeExpenseChart = null;
+
+    // Elementos DOM
+    const authScreen = document.getElementById('auth-screen');
+    const appScreen = document.getElementById('app-screen');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const loginBtn = document.getElementById('login-btn');
+    const registerBtn = document.getElementById('register-btn');
+    const authMessage = document.getElementById('auth-message');
+    const userEmail = document.getElementById('user-email');
+    const logoutBtn = document.getElementById('logout-btn');
+    const tabs = document.querySelectorAll('.tab');
+    const tabContents = document.querySelectorAll('.tab-content');
+
+    // Funciones de autenticación
+    loginBtn.addEventListener('click', () => {
+        const email = emailInput.value;
+        const password = passwordInput.value;
+        
+        if (!email || !password) {
+            showAuthMessage('Por favor, completa todos los campos', 'error');
+            return;
+        }
+        
+        auth.signInWithEmailAndPassword(email, password)
+            .then((userCredential) => {
+                currentUser = userCredential.user;
+                showAppScreen();
+            })
+            .catch((error) => {
+                showAuthMessage(error.message, 'error');
+            });
+    });
+
+    registerBtn.addEventListener('click', () => {
+        const email = emailInput.value;
+        const password = passwordInput.value;
+        
+        if (!email || !password) {
+            showAuthMessage('Por favor, completa todos los campos', 'error');
+            return;
+        }
+        
+        auth.createUserWithEmailAndPassword(email, password)
+            .then((userCredential) => {
+                currentUser = userCredential.user;
+                showAppScreen();
+                
+                // Crear estructura inicial de datos para el nuevo usuario
+                initializeUserData();
+            })
+            .catch((error) => {
+                showAuthMessage(error.message, 'error');
+            });
+    });
+
+    logoutBtn.addEventListener('click', () => {
+        auth.signOut().then(() => {
+            currentUser = null;
+            showAuthScreen();
+        });
+    });
+
+    // Verificar estado de autenticación al cargar la página
+    auth.onAuthStateChanged((user) => {
+        if (user) {
+            currentUser = user;
+            showAppScreen();
+        } else {
+            showAuthScreen();
+        }
+    });
+
+    function showAuthScreen() {
+        authScreen.style.display = 'block';
+        appScreen.style.display = 'none';
+        emailInput.value = '';
+        passwordInput.value = '';
+        authMessage.textContent = '';
+    }
+
+    function showAppScreen() {
+        authScreen.style.display = 'none';
+        appScreen.style.display = 'block';
+        userEmail.textContent = currentUser.email;
+        
+        // Cargar datos del usuario
+        loadUserData();
+        // Inicializar event listeners cuando se muestra la app
+        initializeEventListeners();
+    }
+
+    function showAuthMessage(message, type) {
+        authMessage.textContent = message;
+        authMessage.className = type === 'error' ? 'error-message' : 'success-message';
+    }
+
+    // Navegación por pestañas
+    tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            const tabId = tab.getAttribute('data-tab');
+            
+            // Remover clase activa de todas las pestañas
+            tabs.forEach(t => t.classList.remove('active'));
+            tabContents.forEach(tc => tc.classList.remove('active'));
+            
+            // Agregar clase activa a la pestaña seleccionada
+            tab.classList.add('active');
+            document.getElementById(`${tabId}-tab`).classList.add('active');
+            
+            // Si es la pestaña de gráficas, actualizar el gráfico
+            if (tabId === 'charts') {
+                updateChart();
+            }
+            
+            // Re-inicializar event listeners cuando se cambia de pestaña
+            setTimeout(initializeEventListeners, 50);
+        });
+    });
+
+    // Funciones para gestionar datos del usuario
+    function initializeUserData() {
+    const userRef = db.collection('users').doc(currentUser.uid);
+    
+    const initialData = {
+        totalIncome: 0,
+        totalExpense: 0,
+        currentBalance: 0,
+        transactions: [],
+        loans: [],
+        loansGiven: [],  // Asegurar que este campo existe
+        fixedExpenses: [],
+        movements: []
+    };
+    
+    return userRef.set(initialData)
+        .then(() => {
+            console.log('Datos iniciales creados para el usuario');
+        })
+        .catch((error) => {
+            console.error('Error al crear datos iniciales:', error);
+            throw error;
+        });
+}
+
+    function loadUserData() {
+    const userRef = db.collection('users').doc(currentUser.uid);
+    
+    userRef.get()
+        .then((doc) => {
+            if (doc.exists) {
+                const userData = doc.data();
+                
+                // Asegurar que todos los campos necesarios existen
+                // Si loansGiven no existe, crearlo
+                if (!userData.loansGiven) {
+                    userData.loansGiven = [];
+                    // Actualizar el documento para agregar el campo faltante
+                    userRef.update({ loansGiven: [] })
+                        .then(() => console.log('Campo loansGiven creado para usuario existente'))
+                        .catch(err => console.error('Error al crear campo loansGiven:', err));
+                }
+                
+                // Actualizar resumen
+                document.getElementById('total-income').textContent = `$${userData.totalIncome.toFixed(2)}`;
+                document.getElementById('total-expense').textContent = `$${userData.totalExpense.toFixed(2)}`;
+                document.getElementById('current-balance').textContent = `$${userData.currentBalance.toFixed(2)}`;
+                
+                // Actualizar transacciones
+                updateTransactionsList(userData.transactions || []);
+                
+                // Actualizar préstamos
+                updateLoansList(userData.loans || []);
+                
+                // Actualizar préstamos otorgados
+                updateLoansGivenList(userData.loansGiven || []);
+                
+                // Actualizar gastos fijos
+                updateFixedExpensesList(userData.fixedExpenses || []);
+                
+                // Actualizar movimientos
+                updateMovementsList(userData.movements || []);
+                
+                // Actualizar gráfica
+                updateChart();
+            } else {
+                // Si no existe, crear datos iniciales
+                console.log('Usuario sin datos, creando estructura inicial');
+                initializeUserData().then(() => {
+                    // Recargar después de crear
+                    loadUserData();
+                });
+            }
+        })
+        .catch((error) => {
+            console.error('Error al cargar datos del usuario:', error);
+        });
+}
+    function updateUserData(updates) {
+    const userRef = db.collection('users').doc(currentUser.uid);
+    
+    return userRef.update(updates)
+        .then(() => {
+            console.log('Datos actualizados correctamente');
+            return true;
+        })
+        .catch((error) => {
+            console.error('Error al actualizar datos:', error);
+            // Si el error es porque el documento no existe, crearlo
+            if (error.code === 'not-found') {
+                console.log('Documento no encontrado, creando...');
+                return initializeUserData().then(() => {
+                    return userRef.update(updates);
+                });
+            }
+            throw error;
+        });
+}
+
+    // Funciones para transacciones
+    function addIncome() {
+        const source = document.getElementById('income-source').value;
+        const amount = parseFloat(document.getElementById('income-amount').value);
+        
+        if (!source || !amount || amount <= 0) {
+            alert('Por favor, ingresa un origen y una cantidad válida');
+            return;
+        }
+        
+        const userRef = db.collection('users').doc(currentUser.uid);
+        
+        userRef.get()
+            .then((doc) => {
+                if (doc.exists) {
+                    const userData = doc.data();
+                    
+                    // Crear nueva transacción
+                    const newTransaction = {
+                        id: Date.now().toString(),
+                        date: new Date().toISOString(),
+                        description: source,
+                        type: 'income',
+                        amount: amount
+                    };
+                    
+                    // Actualizar datos
+                    const updatedTransactions = [...userData.transactions, newTransaction];
+                    const updatedTotalIncome = userData.totalIncome + amount;
+                    const updatedCurrentBalance = userData.currentBalance + amount;
+                    
+                    // Crear movimiento
+                    const newMovement = {
+                        id: Date.now().toString(),
+                        date: new Date().toISOString(),
+                        type: 'income',
+                        description: `Ingreso: ${source}`,
+                        amount: amount,
+                        balance: updatedCurrentBalance
+                    };
+                    
+                    const updatedMovements = [...userData.movements, newMovement];
+                    
+                    // Actualizar en Firebase
+                    updateUserData({
+                        transactions: updatedTransactions,
+                        totalIncome: updatedTotalIncome,
+                        currentBalance: updatedCurrentBalance,
+                        movements: updatedMovements
+                    });
+                    
+                    // Limpiar formulario
+                    document.getElementById('income-source').value = '';
+                    document.getElementById('income-amount').value = '';
+                    
+                    // Recargar datos
+                    loadUserData();
+                }
+            })
+            .catch((error) => {
+                console.error('Error al agregar ingreso:', error);
+            });
+    }
+
+    function addExpense() {
+        const description = document.getElementById('expense-description').value;
+        const amount = parseFloat(document.getElementById('expense-amount').value);
+        
+        if (!description || !amount || amount <= 0) {
+            alert('Por favor, ingresa una descripción y una cantidad válida');
+            return;
+        }
+        
+        const userRef = db.collection('users').doc(currentUser.uid);
+        
+        userRef.get()
+            .then((doc) => {
+                if (doc.exists) {
+                    const userData = doc.data();
+                    
+                    // Verificar si hay saldo suficiente
+                    if (userData.currentBalance < amount) {
+                        alert('No tienes suficiente saldo para realizar este gasto');
+                        return;
+                    }
+                    
+                    // Crear nueva transacción
+                    const newTransaction = {
+                        id: Date.now().toString(),
+                        date: new Date().toISOString(),
+                        description: description,
+                        type: 'expense',
+                        amount: amount
+                    };
+                    
+                    // Actualizar datos
+                    const updatedTransactions = [...userData.transactions, newTransaction];
+                    const updatedTotalExpense = userData.totalExpense + amount;
+                    const updatedCurrentBalance = userData.currentBalance - amount;
+                    
+                    // Crear movimiento
+                    const newMovement = {
+                        id: Date.now().toString(),
+                        date: new Date().toISOString(),
+                        type: 'expense',
+                        description: `Gasto: ${description}`,
+                        amount: -amount,
+                        balance: updatedCurrentBalance
+                    };
+                    
+                    const updatedMovements = [...userData.movements, newMovement];
+                    
+                    // Actualizar en Firebase
+                    updateUserData({
+                        transactions: updatedTransactions,
+                        totalExpense: updatedTotalExpense,
+                        currentBalance: updatedCurrentBalance,
+                        movements: updatedMovements
+                    });
+                    
+                    // Limpiar formulario
+                    document.getElementById('expense-description').value = '';
+                    document.getElementById('expense-amount').value = '';
+                    
+                    // Recargar datos
+                    loadUserData();
+                }
+            })
+            .catch((error) => {
+                console.error('Error al agregar gasto:', error);
+            });
+    }
+
+    function updateTransactionsList(transactions) {
+        const transactionsList = document.getElementById('transactions-list');
+        transactionsList.innerHTML = '';
+        
+        // Ordenar transacciones por fecha (más recientes primero)
+        const sortedTransactions = transactions.sort((a, b) => new Date(b.date) - new Date(a.date));
+        
+        // Mostrar solo las últimas 10 transacciones
+        const recentTransactions = sortedTransactions.slice(0, 10);
+        
+        recentTransactions.forEach(transaction => {
+            const row = document.createElement('tr');
+            
+            const dateCell = document.createElement('td');
+            dateCell.textContent = new Date(transaction.date).toLocaleDateString();
+            
+            const descriptionCell = document.createElement('td');
+            descriptionCell.textContent = transaction.description;
+            
+            const typeCell = document.createElement('td');
+            typeCell.textContent = transaction.type === 'income' ? 'Ingreso' : 'Gasto';
+            typeCell.style.color = transaction.type === 'income' ? 'var(--secondary-color)' : 'var(--danger-color)';
+            
+            const amountCell = document.createElement('td');
+            amountCell.textContent = `$${transaction.amount.toFixed(2)}`;
+            amountCell.style.color = transaction.type === 'income' ? 'var(--secondary-color)' : 'var(--danger-color)';
+            
+            row.appendChild(dateCell);
+            row.appendChild(descriptionCell);
+            row.appendChild(typeCell);
+            row.appendChild(amountCell);
+            
+            transactionsList.appendChild(row);
+        });
+    }
+
+    // Funciones para préstamos
+    function addLoan() {
+        const person = document.getElementById('loan-person').value;
+        const amount = parseFloat(document.getElementById('loan-amount').value);
+        const dueDate = document.getElementById('loan-due-date').value;
+        
+        if (!person || !amount || amount <= 0 || !dueDate) {
+            alert('Por favor, completa todos los campos correctamente');
+            return;
+        }
+        
+        const userRef = db.collection('users').doc(currentUser.uid);
+        
+        userRef.get()
+            .then((doc) => {
+                if (doc.exists) {
+                    const userData = doc.data();
+                    
+                    // Crear nuevo préstamo
+                    const newLoan = {
+                        id: Date.now().toString(),
+                        person: person,
+                        amount: amount,
+                        remaining: amount,
+                        dueDate: dueDate,
+                        date: new Date().toISOString(),
+                        payments: []
+                    };
+                    
+                    // Actualizar datos - EL PRÉSTAMO AUMENTA EL SALDO
+                    const updatedLoans = [...userData.loans, newLoan];
+                    const updatedCurrentBalance = userData.currentBalance + amount;
+                    const updatedTotalIncome = userData.totalIncome + amount;
+                    
+                    // Crear movimiento
+                    const newMovement = {
+                        id: Date.now().toString(),
+                        date: new Date().toISOString(),
+                        type: 'loan',
+                        description: `Préstamo recibido de ${person}`,
+                        amount: amount,
+                        balance: updatedCurrentBalance
+                    };
+                    
+                    // Crear transacción para el préstamo (se muestra como ingreso)
+                    const newTransaction = {
+                        id: Date.now().toString() + '-loan',
+                        date: new Date().toISOString(),
+                        description: `Préstamo: ${person}`,
+                        type: 'income',
+                        amount: amount
+                    };
+                    
+                    const updatedMovements = [...userData.movements, newMovement];
+                    const updatedTransactions = [...userData.transactions, newTransaction];
+                    
+                    // Actualizar en Firebase
+                    updateUserData({
+                        loans: updatedLoans,
+                        currentBalance: updatedCurrentBalance,
+                        totalIncome: updatedTotalIncome,
+                        movements: updatedMovements,
+                        transactions: updatedTransactions
+                    });
+                    
+                    // Limpiar formulario
+                    document.getElementById('loan-person').value = '';
+                    document.getElementById('loan-amount').value = '';
+                    document.getElementById('loan-due-date').value = '';
+                    
+                    // Recargar datos
+                    loadUserData();
+                }
+            })
+            .catch((error) => {
+                console.error('Error al agregar préstamo:', error);
+            });
+    }
+
+    function updateLoansList(loans) {
+        const loansList = document.getElementById('loans-list');
+        loansList.innerHTML = '';
+        
+        loans.forEach(loan => {
+            const loanCard = document.createElement('div');
+            loanCard.className = 'loan-card';
+            
+            const loanHeader = document.createElement('div');
+            loanHeader.className = 'loan-header';
+            
+            const personName = document.createElement('h4');
+            personName.textContent = loan.person;
+            
+            const loanAmount = document.createElement('span');
+            loanAmount.textContent = `$${loan.remaining.toFixed(2)} / $${loan.amount.toFixed(2)}`;
+            loanAmount.style.fontWeight = 'bold';
+            
+            loanHeader.appendChild(personName);
+            loanHeader.appendChild(loanAmount);
+            
+            const loanDetails = document.createElement('div');
+            loanDetails.innerHTML = `
+                <p>Fecha límite: ${new Date(loan.dueDate).toLocaleDateString()}</p>
+                <p>Fecha del préstamo: ${new Date(loan.date).toLocaleDateString()}</p>
+            `;
+            
+            const loanActions = document.createElement('div');
+            loanActions.className = 'loan-actions';
+            
+            const payButton = document.createElement('button');
+            payButton.className = 'btn btn-primary';
+            payButton.textContent = 'Abonar';
+            payButton.addEventListener('click', () => openPaymentModal(loan.id));
+            
+            const settleButton = document.createElement('button');
+            settleButton.className = 'btn btn-secondary';
+            settleButton.textContent = 'Liquidar';
+            settleButton.addEventListener('click', () => settleLoan(loan.id));
+            
+            loanActions.appendChild(payButton);
+            loanActions.appendChild(settleButton);
+            
+            loanCard.appendChild(loanHeader);
+            loanCard.appendChild(loanDetails);
+            loanCard.appendChild(loanActions);
+            
+            loansList.appendChild(loanCard);
+        });
+    }
+
+    function openPaymentModal(loanId) {
+        const userRef = db.collection('users').doc(currentUser.uid);
+        
+        userRef.get()
+            .then((doc) => {
+                if (doc.exists) {
+                    const userData = doc.data();
+                    
+                    // Encontrar el préstamo
+                    const loanIndex = userData.loans.findIndex(loan => loan.id === loanId);
+                    
+                    if (loanIndex === -1) {
+                        alert('Préstamo no encontrado');
+                        return;
+                    }
+                    
+                    const loan = userData.loans[loanIndex];
+                    
+                    // Mostrar prompt con información de la deuda
+                    const amount = prompt(`Deuda actual: $${loan.remaining.toFixed(2)}\nIngresa el monto a abonar (máximo: $${loan.remaining.toFixed(2)}):`);
+                    
+                    if (!amount || isNaN(amount) || parseFloat(amount) <= 0) {
+                        alert('Por favor, ingresa un monto válido');
+                        return;
+                    }
+                    
+                    const paymentAmount = parseFloat(amount);
+                    
+                    // Verificar que no se abone más de lo debido
+                    if (paymentAmount > loan.remaining) {
+                        alert(`No puedes abonar más de $${loan.remaining.toFixed(2)} (deuda actual)`);
+                        return;
+                    }
+                    
+                    // Verificar si hay saldo suficiente
+                    if (userData.currentBalance < paymentAmount) {
+                        alert('No tienes suficiente saldo para realizar este pago');
+                        return;
+                    }
+                    
+                    // Actualizar el préstamo
+                    const newRemaining = loan.remaining - paymentAmount;
+                    const updatedLoan = {
+                        ...loan,
+                        remaining: newRemaining,
+                        payments: [
+                            ...loan.payments,
+                            {
+                                date: new Date().toISOString(),
+                                amount: paymentAmount
+                            }
+                        ]
+                    };
+                    
+                    const updatedLoans = [...userData.loans];
+                    
+                    // Actualizar saldo y gastos
+                    const updatedCurrentBalance = userData.currentBalance - paymentAmount;
+                    const updatedTotalExpense = userData.totalExpense + paymentAmount;
+                    
+                    // Crear movimiento
+                    const newMovement = {
+                        id: Date.now().toString(),
+                        date: new Date().toISOString(),
+                        type: 'loan-payment',
+                        description: `Abono a préstamo de ${loan.person}`,
+                        amount: -paymentAmount,
+                        balance: updatedCurrentBalance
+                    };
+                    
+                    // Crear transacción de gasto
+                    const newTransaction = {
+                        id: Date.now().toString() + '-loan-payment',
+                        date: new Date().toISOString(),
+                        description: `Pago préstamo: ${loan.person}`,
+                        type: 'expense',
+                        amount: paymentAmount
+                    };
+                    
+                    const updatedMovements = [...userData.movements, newMovement];
+                    const updatedTransactions = [...userData.transactions, newTransaction];
+                    
+                    // Si la deuda queda en 0, liquidar automáticamente
+                    if (newRemaining <= 0) {
+                        // Eliminar el préstamo
+                        updatedLoans.splice(loanIndex, 1);
+                        
+                        // Crear movimiento de liquidación
+                        const settlementMovement = {
+                            id: Date.now().toString() + '-settle',
+                            date: new Date().toISOString(),
+                            type: 'loan-settlement',
+                            description: `Liquidación completa de préstamo de ${loan.person}`,
+                            amount: -paymentAmount,
+                            balance: updatedCurrentBalance
+                        };
+                        
+                        updatedMovements.push(settlementMovement);
+                        alert('¡Préstamo liquidado completamente!');
+                    } else {
+                        updatedLoans[loanIndex] = updatedLoan;
+                    }
+                    
+                    // Actualizar en Firebase
+                    updateUserData({
+                        loans: updatedLoans,
+                        currentBalance: updatedCurrentBalance,
+                        totalExpense: updatedTotalExpense,
+                        movements: updatedMovements,
+                        transactions: updatedTransactions
+                    });
+                    
+                    // Recargar datos
+                    loadUserData();
+                }
+            })
+            .catch((error) => {
+                console.error('Error al procesar pago:', error);
+            });
+    }
+
+    function settleLoan(loanId) {
+        const userRef = db.collection('users').doc(currentUser.uid);
+        
+        userRef.get()
+            .then((doc) => {
+                if (doc.exists) {
+                    const userData = doc.data();
+                    
+                    // Encontrar el préstamo
+                    const loanIndex = userData.loans.findIndex(loan => loan.id === loanId);
+                    
+                    if (loanIndex === -1) {
+                        alert('Préstamo no encontrado');
+                        return;
+                    }
+                    
+                    const loan = userData.loans[loanIndex];
+                    
+                    // Verificar si hay saldo suficiente
+                    if (userData.currentBalance < loan.remaining) {
+                        alert(`No tienes suficiente saldo para liquidar este préstamo. Necesitas $${loan.remaining.toFixed(2)}`);
+                        return;
+                    }
+                    
+                    // Actualizar saldo y gastos
+                    const updatedCurrentBalance = userData.currentBalance - loan.remaining;
+                    const updatedTotalExpense = userData.totalExpense + loan.remaining;
+                    
+                    // Eliminar el préstamo
+                    const updatedLoans = userData.loans.filter(loan => loan.id !== loanId);
+                    
+                    // Crear movimiento
+                    const newMovement = {
+                        id: Date.now().toString(),
+                        date: new Date().toISOString(),
+                        type: 'loan-settlement',
+                        description: `Liquidación completa de préstamo de ${loan.person}`,
+                        amount: -loan.remaining,
+                        balance: updatedCurrentBalance
+                    };
+                    
+                    // Crear transacción de gasto
+                    const newTransaction = {
+                        id: Date.now().toString() + '-loan-settlement',
+                        date: new Date().toISOString(),
+                        description: `Liquidación préstamo: ${loan.person}`,
+                        type: 'expense',
+                        amount: loan.remaining
+                    };
+                    
+                    const updatedMovements = [...userData.movements, newMovement];
+                    const updatedTransactions = [...userData.transactions, newTransaction];
+                    
+                    // Actualizar en Firebase
+                    updateUserData({
+                        loans: updatedLoans,
+                        currentBalance: updatedCurrentBalance,
+                        totalExpense: updatedTotalExpense,
+                        movements: updatedMovements,
+                        transactions: updatedTransactions
+                    });
+                    
+                    // Recargar datos
+                    loadUserData();
+                    
+                    alert(`¡Préstamo de ${loan.person} liquidado completamente por $${loan.remaining.toFixed(2)}!`);
+                }
+            })
+            .catch((error) => {
+                console.error('Error al liquidar préstamo:', error);
+            });
+    }
+
+    // Funciones para gastos fijos
+    function addFixedExpense() {
+        const name = document.getElementById('fixed-expense-name').value;
+        const amount = parseFloat(document.getElementById('fixed-expense-amount').value);
+        const dueDate = document.getElementById('fixed-expense-due-date').value;
+        
+        if (!name || !amount || amount <= 0 || !dueDate) {
+            alert('Por favor, completa todos los campos correctamente');
+            return;
+        }
+        
+        const userRef = db.collection('users').doc(currentUser.uid);
+        
+        userRef.get()
+            .then((doc) => {
+                if (doc.exists) {
+                    const userData = doc.data();
+                    
+                    // Crear nuevo gasto fijo
+                    const newFixedExpense = {
+                        id: Date.now().toString(),
+                        name: name,
+                        totalAmount: amount,
+                        paidAmount: 0,
+                        dueDate: dueDate,
+                        date: new Date().toISOString(),
+                        payments: []
+                    };
+                    
+                    // Actualizar datos
+                    const updatedFixedExpenses = [...userData.fixedExpenses, newFixedExpense];
+                    
+                    // Crear movimiento (NO descuenta del saldo, solo registra)
+                    const newMovement = {
+                        id: Date.now().toString(),
+                        date: new Date().toISOString(),
+                        type: 'fixed-expense',
+                        description: `Registro de gasto fijo: ${name}`,
+                        amount: 0,
+                        balance: userData.currentBalance
+                    };
+                    
+                    const updatedMovements = [...userData.movements, newMovement];
+                    
+                    // Actualizar en Firebase
+                    updateUserData({
+                        fixedExpenses: updatedFixedExpenses,
+                        movements: updatedMovements
+                    });
+                    
+                    // Limpiar formulario
+                    document.getElementById('fixed-expense-name').value = '';
+                    document.getElementById('fixed-expense-amount').value = '';
+                    document.getElementById('fixed-expense-due-date').value = '';
+                    
+                    // Recargar datos
+                    loadUserData();
+                    
+                    alert(`Gasto fijo "${name}" registrado por $${amount.toFixed(2)}. Se pagará el ${new Date(dueDate).toLocaleDateString()}.`);
+                }
+            })
+            .catch((error) => {
+                console.error('Error al agregar gasto fijo:', error);
+            });
+    }
+
+    // Funciones para préstamos otorgados
+    // Funciones para préstamos otorgados - VERSIÓN CORREGIDA
+function addLoanGiven() {
+    console.log('Función addLoanGiven ejecutada');
+    
+    const person = document.getElementById('loan-given-person').value;
+    const amountInput = document.getElementById('loan-given-amount').value;
+    const dueDate = document.getElementById('loan-given-due-date').value;
+    
+    console.log('Valores capturados:', { person, amount: amountInput, dueDate });
+    
+    if (!person || !amountInput || !dueDate) {
+        alert('Por favor, completa todos los campos correctamente');
+        return;
+    }
+    
+    const amount = parseFloat(amountInput);
+    if (isNaN(amount) || amount <= 0) {
+        alert('Por favor, ingresa una cantidad válida (mayor a 0)');
+        return;
+    }
+    
+    const userRef = db.collection('users').doc(currentUser.uid);
+    
+    userRef.get()
+        .then((doc) => {
+            if (doc.exists) {
+                const userData = doc.data();
+                
+                // Asegurarnos que loansGiven existe, si no, crearlo como array vacío
+                if (!userData.loansGiven || !Array.isArray(userData.loansGiven)) {
+                    userData.loansGiven = [];
+                }
+                
+                console.log('Saldo actual:', userData.currentBalance);
+                console.log('Cantidad a prestar:', amount);
+                
+                // Verificar si hay saldo suficiente
+                if (userData.currentBalance < amount) {
+                    alert(`No tienes suficiente saldo para prestar $${amount.toFixed(2)}\nSaldo actual: $${userData.currentBalance.toFixed(2)}`);
+                    return;
+                }
+                
+                // Crear nuevo préstamo otorgado
+                const newLoanGiven = {
+                    id: Date.now().toString(),
+                    person: person,
+                    amount: amount,
+                    remaining: amount,
+                    dueDate: dueDate,
+                    date: new Date().toISOString(),
+                    payments: []
+                };
+                
+                // Actualizar datos - EL PRÉSTAMO OTORGADO DISMINUYE EL SALDO
+                const updatedLoansGiven = [...userData.loansGiven, newLoanGiven];
+                const updatedCurrentBalance = userData.currentBalance - amount;
+                const updatedTotalExpense = userData.totalExpense + amount;
+                
+                // Crear movimiento
+                const newMovement = {
+                    id: Date.now().toString(),
+                    date: new Date().toISOString(),
+                    type: 'loan-given',
+                    description: `Préstamo otorgado a ${person}`,
+                    amount: -amount,
+                    balance: updatedCurrentBalance
+                };
+                
+                // Crear transacción para el préstamo otorgado (se muestra como gasto)
+                const newTransaction = {
+                    id: Date.now().toString() + '-loan-given',
+                    date: new Date().toISOString(),
+                    description: `Préstamo otorgado: ${person}`,
+                    type: 'expense',
+                    amount: amount
+                };
+                
+                const updatedMovements = [...userData.movements, newMovement];
+                const updatedTransactions = [...userData.transactions, newTransaction];
+                
+                // Preparar los datos a actualizar
+                const updates = {
+                    loansGiven: updatedLoansGiven,
+                    currentBalance: updatedCurrentBalance,
+                    totalExpense: updatedTotalExpense,
+                    movements: updatedMovements,
+                    transactions: updatedTransactions
+                };
+                
+                console.log('Actualizando Firebase con:', updates);
+                
+                // Actualizar en Firebase
+                return userRef.update(updates);
+            } else {
+                // Si el documento no existe (no debería pasar si el usuario está autenticado)
+                console.error('Documento de usuario no encontrado');
+                alert('Error: No se encontraron datos del usuario');
+                return Promise.reject('Documento de usuario no encontrado');
+            }
+        })
+        .then(() => {
+            console.log('Préstamo otorgado registrado exitosamente');
+            
+            // Limpiar formulario
+            document.getElementById('loan-given-person').value = '';
+            document.getElementById('loan-given-amount').value = '';
+            document.getElementById('loan-given-due-date').value = '';
+            
+            // Recargar datos
+            loadUserData();
+            
+            alert(`Préstamo de $${amount.toFixed(2)} otorgado a ${person} registrado exitosamente.`);
+        })
+        .catch((error) => {
+            console.error('Error completo al agregar préstamo otorgado:', error);
+            alert('Error al registrar el préstamo: ' + error.message);
+        });
+}
+
+    function updateLoansGivenList(loansGiven) {
+        const loansGivenList = document.getElementById('loans-given-list');
+        loansGivenList.innerHTML = '';
+        
+        loansGiven.forEach(loan => {
+            const loanCard = document.createElement('div');
+            loanCard.className = 'loan-given-card';
+            
+            const loanHeader = document.createElement('div');
+            loanHeader.className = 'loan-given-header';
+            
+            const personName = document.createElement('h4');
+            personName.textContent = loan.person;
+            personName.style.color = '#9b59b6';
+            
+            const loanAmount = document.createElement('span');
+            loanAmount.textContent = `$${loan.remaining.toFixed(2)} / $${loan.amount.toFixed(2)}`;
+            loanAmount.style.fontWeight = 'bold';
+            loanAmount.style.color = '#9b59b6';
+            
+            loanHeader.appendChild(personName);
+            loanHeader.appendChild(loanAmount);
+            
+            const loanDetails = document.createElement('div');
+            loanDetails.innerHTML = `
+                <p><strong>Te debe:</strong> $${loan.remaining.toFixed(2)}</p>
+                <p><strong>Fecha de pago:</strong> ${new Date(loan.dueDate).toLocaleDateString()}</p>
+                <p><strong>Fecha del préstamo:</strong> ${new Date(loan.date).toLocaleDateString()}</p>
+            `;
+            
+            const loanActions = document.createElement('div');
+            loanActions.className = 'loan-given-actions';
+            
+            const payButton = document.createElement('button');
+            payButton.className = 'btn btn-primary';
+            payButton.textContent = 'Abonó';
+            payButton.addEventListener('click', () => openPaymentReceivedModal(loan.id));
+            
+            const settleButton = document.createElement('button');
+            settleButton.className = 'btn btn-secondary';
+            settleButton.textContent = 'Liquidó';
+            settleButton.addEventListener('click', () => settleLoanGiven(loan.id));
+            
+            loanActions.appendChild(payButton);
+            loanActions.appendChild(settleButton);
+            
+            loanCard.appendChild(loanHeader);
+            loanCard.appendChild(loanDetails);
+            loanCard.appendChild(loanActions);
+            
+            loansGivenList.appendChild(loanCard);
+        });
+    }
+
+    function openPaymentReceivedModal(loanId) {
+        const userRef = db.collection('users').doc(currentUser.uid);
+        
+        userRef.get()
+            .then((doc) => {
+                if (doc.exists) {
+                    const userData = doc.data();
+                    
+                    // Encontrar el préstamo otorgado
+                    const loanIndex = userData.loansGiven.findIndex(loan => loan.id === loanId);
+                    
+                    if (loanIndex === -1) {
+                        alert('Préstamo no encontrado');
+                        return;
+                    }
+                    
+                    const loan = userData.loansGiven[loanIndex];
+                    
+                    // Mostrar prompt con información de la deuda
+                    const amount = prompt(`${loan.person} te debe: $${loan.remaining.toFixed(2)}\nIngresa el monto que te abonó (máximo: $${loan.remaining.toFixed(2)}):`);
+                    
+                    if (!amount || isNaN(amount) || parseFloat(amount) <= 0) {
+                        alert('Por favor, ingresa un monto válido');
+                        return;
+                    }
+                    
+                    const paymentAmount = parseFloat(amount);
+                    
+                    // Verificar que no se abone más de lo debido
+                    if (paymentAmount > loan.remaining) {
+                        alert(`${loan.person} no puede abonarte más de $${loan.remaining.toFixed(2)} (deuda actual)`);
+                        return;
+                    }
+                    
+                    // Actualizar el préstamo otorgado
+                    const newRemaining = loan.remaining - paymentAmount;
+                    const updatedLoan = {
+                        ...loan,
+                        remaining: newRemaining,
+                        payments: [
+                            ...loan.payments,
+                            {
+                                date: new Date().toISOString(),
+                                amount: paymentAmount
+                            }
+                        ]
+                    };
+                    
+                    const updatedLoansGiven = [...userData.loansGiven];
+                    
+                    // Actualizar saldo (SE SUMA AL SALDO, pero NO a ingresos totales)
+                    const updatedCurrentBalance = userData.currentBalance + paymentAmount;
+                    
+                    // Crear movimiento
+                    const newMovement = {
+                        id: Date.now().toString(),
+                        date: new Date().toISOString(),
+                        type: 'loan-given-payment',
+                        description: `Abono recibido de ${loan.person}`,
+                        amount: paymentAmount,
+                        balance: updatedCurrentBalance
+                    };
+                    
+                    const updatedMovements = [...userData.movements, newMovement];
+                    
+                    // Si la deuda queda en 0, liquidar automáticamente
+                    if (newRemaining <= 0) {
+                        // Eliminar el préstamo
+                        updatedLoansGiven.splice(loanIndex, 1);
+                        
+                        // Crear movimiento de liquidación
+                        const settlementMovement = {
+                            id: Date.now().toString() + '-settle',
+                            date: new Date().toISOString(),
+                            type: 'loan-given-settlement',
+                            description: `Liquidación completa de préstamo a ${loan.person}`,
+                            amount: paymentAmount,
+                            balance: updatedCurrentBalance
+                        };
+                        
+                        updatedMovements.push(settlementMovement);
+                        alert(`¡${loan.person} te liquidó completamente el préstamo!`);
+                    } else {
+                        updatedLoansGiven[loanIndex] = updatedLoan;
+                        alert(`Abono de $${paymentAmount.toFixed(2)} recibido de ${loan.person}.`);
+                    }
+                    
+                    // Actualizar en Firebase
+                    updateUserData({
+                        loansGiven: updatedLoansGiven,
+                        currentBalance: updatedCurrentBalance,
+                        movements: updatedMovements
+                    });
+                    
+                    // Recargar datos
+                    loadUserData();
+                }
+            })
+            .catch((error) => {
+                console.error('Error al procesar abono recibido:', error);
+            });
+    }
+
+    function settleLoanGiven(loanId) {
+        const userRef = db.collection('users').doc(currentUser.uid);
+        
+        userRef.get()
+            .then((doc) => {
+                if (doc.exists) {
+                    const userData = doc.data();
+                    
+                    // Encontrar el préstamo otorgado
+                    const loanIndex = userData.loansGiven.findIndex(loan => loan.id === loanId);
+                    
+                    if (loanIndex === -1) {
+                        alert('Préstamo no encontrado');
+                        return;
+                    }
+                    
+                    const loan = userData.loansGiven[loanIndex];
+                    
+                    // Confirmar liquidación
+                    const confirmSettle = confirm(`${loan.person} te debe $${loan.remaining.toFixed(2)}.\n¿Deseas marcar este préstamo como liquidado?`);
+                    
+                    if (!confirmSettle) {
+                        return;
+                    }
+                    
+                    // Actualizar saldo (SE SUMA AL SALDO lo que te deben)
+                    const updatedCurrentBalance = userData.currentBalance + loan.remaining;
+                    
+                    // Eliminar el préstamo
+                    const updatedLoansGiven = userData.loansGiven.filter(loan => loan.id !== loanId);
+                    
+                    // Crear movimiento
+                    const newMovement = {
+                        id: Date.now().toString(),
+                        date: new Date().toISOString(),
+                        type: 'loan-given-settlement',
+                        description: `Liquidación completa de préstamo a ${loan.person}`,
+                        amount: loan.remaining,
+                        balance: updatedCurrentBalance
+                    };
+                    
+                    const updatedMovements = [...userData.movements, newMovement];
+                    
+                    // Actualizar en Firebase
+                    updateUserData({
+                        loansGiven: updatedLoansGiven,
+                        currentBalance: updatedCurrentBalance,
+                        movements: updatedMovements
+                    });
+                    
+                    // Recargar datos
+                    loadUserData();
+                    
+                    alert(`¡Préstamo a ${loan.person} liquidado completamente por $${loan.remaining.toFixed(2)}!`);
+                }
+            })
+            .catch((error) => {
+                console.error('Error al liquidar préstamo otorgado:', error);
+            });
+    }
+
+    function updateFixedExpensesList(fixedExpenses) {
+        const fixedExpensesList = document.getElementById('fixed-expenses-list');
+        fixedExpensesList.innerHTML = '';
+        
+        fixedExpenses.forEach(expense => {
+            const expenseItem = document.createElement('div');
+            expenseItem.className = 'fixed-expense-item';
+            
+            const expenseInfo = document.createElement('div');
+            expenseInfo.innerHTML = `
+                <h4>${expense.name}</h4>
+                <p>Monto total: $${expense.totalAmount.toFixed(2)}</p>
+                <p>Pagado: $${expense.paidAmount.toFixed(2)}</p>
+                <p>Fecha de pago: ${new Date(expense.dueDate).toLocaleDateString()}</p>
+            `;
+            
+            const progressBar = document.createElement('div');
+            progressBar.className = 'progress-bar';
+            
+            const progress = document.createElement('div');
+            progress.className = 'progress';
+            progress.style.width = `${(expense.paidAmount / expense.totalAmount) * 100}%`;
+            
+            progressBar.appendChild(progress);
+            expenseInfo.appendChild(progressBar);
+            
+            const expenseActions = document.createElement('div');
+            
+            const payButton = document.createElement('button');
+            payButton.className = 'btn btn-primary';
+            payButton.textContent = 'Abonar';
+            payButton.disabled = expense.paidAmount >= expense.totalAmount;
+            payButton.addEventListener('click', () => payFixedExpense(expense.id));
+            
+            expenseActions.appendChild(payButton);
+            
+            expenseItem.appendChild(expenseInfo);
+            expenseItem.appendChild(expenseActions);
+            
+            fixedExpensesList.appendChild(expenseItem);
+        });
+    }
+
+    function payFixedExpense(expenseId) {
+        const userRef = db.collection('users').doc(currentUser.uid);
+        
+        userRef.get()
+            .then((doc) => {
+                if (doc.exists) {
+                    const userData = doc.data();
+                    
+                    // Encontrar el gasto fijo
+                    const expenseIndex = userData.fixedExpenses.findIndex(expense => expense.id === expenseId);
+                    
+                    if (expenseIndex === -1) {
+                        alert('Gasto fijo no encontrado');
+                        return;
+                    }
+                    
+                    const expense = userData.fixedExpenses[expenseIndex];
+                    
+                    // Calcular cuánto falta por pagar
+                    const pendingAmount = expense.totalAmount - expense.paidAmount;
+                    
+                    if (pendingAmount <= 0) {
+                        alert('Este gasto fijo ya está completamente pagado');
+                        return;
+                    }
+                    
+                    // Mostrar prompt con información del gasto
+                    const amount = prompt(`Gasto fijo: ${expense.name}\nTotal: $${expense.totalAmount.toFixed(2)}\nPagado: $${expense.paidAmount.toFixed(2)}\nFalta por pagar: $${pendingAmount.toFixed(2)}\n\nIngresa el monto a abonar (máximo: $${pendingAmount.toFixed(2)}):`);
+                    
+                    if (!amount || isNaN(amount) || parseFloat(amount) <= 0) {
+                        alert('Por favor, ingresa un monto válido');
+                        return;
+                    }
+                    
+                    const paymentAmount = parseFloat(amount);
+                    
+                    // Verificar que no se abone más de lo debido
+                    if (paymentAmount > pendingAmount) {
+                        alert(`No puedes abonar más de $${pendingAmount.toFixed(2)} (falta por pagar)`);
+                        return;
+                    }
+                    
+                    // Verificar si hay saldo suficiente
+                    if (userData.currentBalance < paymentAmount) {
+                        alert('No tienes suficiente saldo para realizar este pago');
+                        return;
+                    }
+                    
+                    // Actualizar el gasto fijo
+                    const newPaidAmount = expense.paidAmount + paymentAmount;
+                    const updatedExpense = {
+                        ...expense,
+                        paidAmount: newPaidAmount,
+                        payments: [
+                            ...expense.payments,
+                            {
+                                date: new Date().toISOString(),
+                                amount: paymentAmount
+                            }
+                        ]
+                    };
+                    
+                    const updatedFixedExpenses = [...userData.fixedExpenses];
+                    updatedFixedExpenses[expenseIndex] = updatedExpense;
+                    
+                    // Actualizar saldo y gastos
+                    const updatedCurrentBalance = userData.currentBalance - paymentAmount;
+                    const updatedTotalExpense = userData.totalExpense + paymentAmount;
+                    
+                    // Crear movimiento
+                    const newMovement = {
+                        id: Date.now().toString(),
+                        date: new Date().toISOString(),
+                        type: 'fixed-expense-payment',
+                        description: `Abono a gasto fijo: ${expense.name}`,
+                        amount: -paymentAmount,
+                        balance: updatedCurrentBalance
+                    };
+                    
+                    // Crear transacción de gasto
+                    const newTransaction = {
+                        id: Date.now().toString() + '-fixed',
+                        date: new Date().toISOString(),
+                        description: `Pago gasto fijo: ${expense.name}`,
+                        type: 'expense',
+                        amount: paymentAmount
+                    };
+                    
+                    const updatedMovements = [...userData.movements, newMovement];
+                    const updatedTransactions = [...userData.transactions, newTransaction];
+                    
+                    // Actualizar en Firebase
+                    updateUserData({
+                        fixedExpenses: updatedFixedExpenses,
+                        currentBalance: updatedCurrentBalance,
+                        totalExpense: updatedTotalExpense,
+                        movements: updatedMovements,
+                        transactions: updatedTransactions
+                    });
+                    
+                    // Recargar datos
+                    loadUserData();
+                    
+                    // Verificar si quedó completamente pagado
+                    if (newPaidAmount >= expense.totalAmount) {
+                        alert(`¡${expense.name} completamente pagado!`);
+                    }
+                }
+            })
+            .catch((error) => {
+                console.error('Error al procesar pago de gasto fijo:', error);
+            });
+    }
+
+    // Funciones para movimientos
+    function updateMovementsList(movements) {
+        const movementsList = document.getElementById('movements-list');
+        movementsList.innerHTML = '';
+        
+        // Ordenar movimientos por fecha (más recientes primero)
+        const sortedMovements = movements.sort((a, b) => new Date(b.date) - new Date(a.date));
+        
+        sortedMovements.forEach(movement => {
+            const row = document.createElement('tr');
+            
+            const dateCell = document.createElement('td');
+            dateCell.textContent = new Date(movement.date).toLocaleDateString();
+            
+            const typeCell = document.createElement('td');
+            let typeText = '';
+            
+            switch(movement.type) {
+                case 'income':
+                    typeText = 'Ingreso';
+                    typeCell.style.color = 'var(--secondary-color)';
+                    break;
+                case 'expense':
+                    typeText = 'Gasto';
+                    typeCell.style.color = 'var(--danger-color)';
+                    break;
+                case 'loan':
+                    typeText = 'Préstamo';
+                    typeCell.style.color = 'var(--warning-color)';
+                    break;
+                case 'loan-payment':
+                    typeText = 'Abono préstamo';
+                    typeCell.style.color = 'var(--primary-color)';
+                    break;
+                case 'loan-settlement':
+                    typeText = 'Liquidación préstamo';
+                    typeCell.style.color = 'var(--primary-color)';
+                    break;
+                case 'fixed-expense':
+                    typeText = 'Gasto fijo';
+                    typeCell.style.color = 'var(--warning-color)';
+                    break;
+                case 'fixed-expense-payment':
+                    typeText = 'Abono gasto fijo';
+                    typeCell.style.color = 'var(--primary-color)';
+                    break;
+                case 'loan-given':
+                    typeText = 'Préstamo Otorgado';
+                    typeCell.style.color = '#9b59b6';
+                    break;
+                case 'loan-given-payment':
+                    typeText = 'Abono Recibido';
+                    typeCell.style.color = 'var(--primary-color)';
+                    break;
+                case 'loan-given-settlement':
+                    typeText = 'Liquidación Recibida';
+                    typeCell.style.color = 'var(--primary-color)';
+                    break;
+                default:
+                    typeText = movement.type;
+            }
+            
+            typeCell.textContent = typeText;
+            
+            const descriptionCell = document.createElement('td');
+            descriptionCell.textContent = movement.description;
+            
+            const amountCell = document.createElement('td');
+            amountCell.textContent = movement.amount !== 0 ? `$${movement.amount.toFixed(2)}` : '-';
+            amountCell.style.color = movement.amount > 0 ? 'var(--secondary-color)' : 
+                                    movement.amount < 0 ? 'var(--danger-color)' : 'var(--gray-color)';
+            
+            const balanceCell = document.createElement('td');
+            balanceCell.textContent = `$${movement.balance.toFixed(2)}`;
+            
+            row.appendChild(dateCell);
+            row.appendChild(typeCell);
+            row.appendChild(descriptionCell);
+            row.appendChild(amountCell);
+            row.appendChild(balanceCell);
+            
+            movementsList.appendChild(row);
+        });
+    }
+
+    // Funciones para gráficas
+    function updateChart() {
+        const userRef = db.collection('users').doc(currentUser.uid);
+        
+        userRef.get()
+            .then((doc) => {
+                if (doc.exists) {
+                    const userData = doc.data();
+                    
+                    // Obtener datos para el gráfico
+                    const incomeData = userData.transactions
+                        .filter(t => t.type === 'income')
+                        .reduce((sum, t) => sum + t.amount, 0);
+                        
+                    const expenseData = userData.transactions
+                        .filter(t => t.type === 'expense')
+                        .reduce((sum, t) => sum + t.amount, 0);
+                    
+                    // Crear o actualizar el gráfico
+                    const ctx = document.getElementById('income-expense-chart').getContext('2d');
+                    
+                    if (incomeExpenseChart) {
+                        incomeExpenseChart.destroy();
+                    }
+                    
+                    incomeExpenseChart = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: ['Ingresos', 'Gastos'],
+                            datasets: [{
+                                label: 'Monto ($)',
+                                data: [incomeData, expenseData],
+                                backgroundColor: [
+                                    'rgba(46, 204, 113, 0.7)',
+                                    'rgba(231, 76, 60, 0.7)'
+                                ],
+                                borderColor: [
+                                    'rgba(46, 204, 113, 1)',
+                                    'rgba(231, 76, 60, 1)'
+                                ],
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: {
+                                    beginAtZero: true
+                                }
+                            }
+                        }
+                    });
+                }
+            })
+            .catch((error) => {
+                console.error('Error al cargar datos para el gráfico:', error);
+            });
+    }
+
+    // INICIALIZACIÓN DE EVENT LISTENERS - FUNCIÓN CORREGIDA
+    function initializeEventListeners() {
+        console.log('=== Inicializando event listeners ===');
+        
+        // Lista de todos los botones importantes
+        const buttons = [
+            { id: 'add-income-btn', func: addIncome, name: 'Agregar Ingreso' },
+            { id: 'add-expense-btn', func: addExpense, name: 'Agregar Gasto' },
+            { id: 'add-loan-btn', func: addLoan, name: 'Registrar Préstamo' },
+            { id: 'add-loan-given-btn', func: addLoanGiven, name: 'Registrar Préstamo Otorgado' },
+            { id: 'add-fixed-expense-btn', func: addFixedExpense, name: 'Agregar Gasto Fijo' }
+        ];
+        
+        buttons.forEach(button => {
+            const btnElement = document.getElementById(button.id);
+            if (btnElement) {
+                console.log(`✓ Botón "${button.name}" (${button.id}) encontrado`);
+                
+                // Remover event listeners previos (evitar duplicados)
+                const newBtn = btnElement.cloneNode(true);
+                btnElement.parentNode.replaceChild(newBtn, btnElement);
+                
+                // Agregar nuevo event listener
+                document.getElementById(button.id).addEventListener('click', button.func);
+            } else {
+                console.warn(`✗ Botón "${button.name}" (${button.id}) NO encontrado en el DOM`);
+            }
+        });
+        
+        // Verificar inputs de préstamos otorgados
+        const loanGivenInputs = ['loan-given-person', 'loan-given-amount', 'loan-given-due-date'];
+        loanGivenInputs.forEach(inputId => {
+            const input = document.getElementById(inputId);
+            if (input) {
+                console.log(`✓ Input ${inputId} encontrado`);
+            } else {
+                console.warn(`✗ Input ${inputId} NO encontrado`);
+            }
+        });
+    }
+
+    // Inicializar cuando se carga la app
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('DOM completamente cargado');
+        // Los event listeners se inicializarán cuando el usuario inicie sesión
+    });
+
+    // También inicializar cuando se muestra la app
+    auth.onAuthStateChanged((user) => {
+        if (user) {
+            // Pequeño delay para asegurar que el DOM esté listo
+            setTimeout(initializeEventListeners, 300);
+        }
+    });
+</script>
+</body>
+</html>
